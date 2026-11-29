@@ -29,9 +29,9 @@ button{font:inherit;cursor:pointer}.chips{display:flex;gap:8px;overflow:auto;pad
 <div id="queue"></div>
 <button class="outline" id="add">＋ &nbsp; Thêm bài hát</button>
 <button class="primary" id="start">▶ &nbsp; Bắt đầu karaoke</button>
-<div class="notice">Danh sách được lưu trên iPhone này. Việc gửi hàng chờ và tự chuyển bài trên YouTube TV cần được kết nối/kiểm chứng riêng; các nút điều khiển TV trong bản thử nghiệm chưa điều khiển YouTube thực tế.</div>
+<div class="notice">Có thể thêm video bằng Chia sẻ YouTube → Phím tắt → Thêm vào Karaoke Queue. Danh sách được lưu trên iPhone này. Việc gửi hàng chờ và tự chuyển bài trên YouTube TV cần được kết nối/kiểm chứng riêng; các nút điều khiển TV trong bản thử nghiệm chưa điều khiển YouTube thực tế.</div>
 <nav class="bottom"><button class="nav active"><span>⌂</span>Trang chủ</button><button class="nav" id="navSearch"><span>⌕</span>Tìm kiếm</button><button class="nav" id="navQueue"><span>♫</span>Danh sách</button><button class="nav" id="navTv"><span>▣</span>Điều khiển TV</button></nav>
-<div class="modal" id="modal"><div class="sheet"><h3 id="modalTitle">Thêm bài hát</h3><label class="label">Tên bài hát</label><input class="field" id="title" placeholder="Ví dụ: Nơi này có anh"><label class="label">Ca sĩ</label><input class="field" id="artist" placeholder="Ví dụ: Sơn Tùng M-TP"><label class="label">Link video YouTube (khuyến nghị)</label><input class="field" id="url" placeholder="https://youtu.be/..."><div class="rowbtn"><button class="secondary" id="cancel">Hủy</button><button class="primary" id="save" style="margin:0">Lưu bài hát</button></div><button class="outline" id="ytSearch">Tìm trên YouTube ↗</button></div></div>
+<div class="modal" id="modal"><div class="sheet"><h3 id="modalTitle">Thêm bài hát</h3><label class="label">Tên bài hát</label><input class="field" id="title" placeholder="Ví dụ: Nơi này có anh"><label class="label">Ca sĩ (không bắt buộc)</label><input class="field" id="artist" placeholder="Có thể để trống"><label class="label">Link video YouTube (khuyến nghị)</label><input class="field" id="url" placeholder="https://youtu.be/..."><div class="rowbtn"><button class="secondary" id="cancel">Hủy</button><button class="primary" id="save" style="margin:0">Lưu bài hát</button></div><button class="outline" id="ytSearch">Tìm trên YouTube ↗</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const KEY='karaoke-queue-v1';
@@ -56,9 +56,15 @@ function render(){
  });
 }
 function openModal(id=null){editId=id;const s=songs.find(x=>x.id===id);$('modalTitle').textContent=s?'Sửa bài hát':'Thêm bài hát';$('title').value=s?.title||'';$('artist').value=s?.artist||'';$('url').value=s?.url||'';$('modal').classList.add('show')}
+function importSharedYouTube(){
+ const params=new URLSearchParams(location.search);const shared=params.get('add_youtube');if(!shared)return;
+ let videoUrl=shared.trim();try{const u=new URL(videoUrl);if(!['youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com'].includes(u.hostname))throw 0;}catch(e){toast('Link chia sẻ không phải video YouTube');return}
+ if(songs.some(x=>x.url===videoUrl)){toast('Bài này đã có trong danh sách');history.replaceState({},'',location.pathname);return}
+ songs.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:'Video YouTube',artist:'',url:videoUrl});persist();toast('Đã thêm video YouTube vào danh sách');history.replaceState({},'',location.pathname);
+}
 function closeModal(){$('modal').classList.remove('show')}
 $('add').onclick=()=>openModal();$('cancel').onclick=closeModal;
-$('save').onclick=()=>{const title=$('title').value.trim(),artist=$('artist').value.trim(),url=$('url').value.trim();if(!title){toast('Vui lòng nhập tên bài hát');return}if(editId){Object.assign(songs.find(x=>x.id===editId),{title,artist,url})}else{songs.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,artist,url})}persist();closeModal();toast('Đã lưu danh sách')};
+$('save').onclick=()=>{const title=$('title').value.trim(),artist=$('artist').value.trim(),url=$('url').value.trim();if(!title&&!url){toast('Nhập tên bài hoặc link YouTube');return}const finalTitle=title||'Video YouTube';if(editId){Object.assign(songs.find(x=>x.id===editId),{title:finalTitle,artist,url})}else{songs.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:finalTitle,artist,url})}persist();closeModal();toast('Đã lưu danh sách')};
 $('ytSearch').onclick=()=>{const q=encodeURIComponent([$ ('title').value,$('artist').value].filter(Boolean).join(' '));if(!q){toast('Nhập tên bài hát trước');return}window.open('https://www.youtube.com/results?search_query='+q,'_blank')};
 function searchYT(){const q=$('search').value.trim();if(!q){toast('Nhập tên bài hát hoặc ca sĩ');return}window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank')}
 $('searchBtn').onclick=searchYT;$('search').addEventListener('keydown',e=>{if(e.key==='Enter')searchYT()});
@@ -71,5 +77,6 @@ $('navQueue').onclick=()=>$('queue').scrollIntoView({behavior:'smooth'});
 $('navTv').onclick=()=>toast('TV Samsung QA65Q65D · AirPlay đã bật');
 $('settings').onclick=()=>toast('Danh sách được lưu tự động trên iPhone này');
 render();
+importSharedYouTube();
 </script>
 </body></html>
