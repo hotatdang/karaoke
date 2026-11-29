@@ -31,7 +31,7 @@ button{font:inherit;cursor:pointer}.chips{display:flex;gap:8px;overflow:auto;pad
 <button class="primary" id="start">▶ &nbsp; Bắt đầu karaoke</button>
 <div class="notice">Có thể thêm video bằng Chia sẻ YouTube → Phím tắt → Thêm vào Karaoke Queue. Danh sách được lưu trên iPhone này. Việc gửi hàng chờ và tự chuyển bài trên YouTube TV cần được kết nối/kiểm chứng riêng; các nút điều khiển TV trong bản thử nghiệm chưa điều khiển YouTube thực tế.</div>
 <nav class="bottom"><button class="nav active"><span>⌂</span>Trang chủ</button><button class="nav" id="navSearch"><span>⌕</span>Tìm kiếm</button><button class="nav" id="navQueue"><span>♫</span>Danh sách</button><button class="nav" id="navTv"><span>▣</span>Điều khiển TV</button></nav>
-<div class="modal" id="modal"><div class="sheet"><h3 id="modalTitle">Thêm bài hát</h3><label class="label">Tên bài hát</label><input class="field" id="title" placeholder="Ví dụ: Nơi này có anh"><label class="label">Ca sĩ (không bắt buộc)</label><input class="field" id="artist" placeholder="Có thể để trống"><label class="label">Link video YouTube (khuyến nghị)</label><input class="field" id="url" placeholder="https://youtu.be/..."><div class="rowbtn"><button class="secondary" id="cancel">Hủy</button><button class="primary" id="save" style="margin:0">Lưu bài hát</button></div><button class="outline" id="ytSearch">Tìm trên YouTube ↗</button></div></div>
+<div class="modal" id="modal"><div class="sheet"><h3 id="modalTitle">Thêm bài hát</h3><label class="label">Tên bài hát</label><input class="field" id="title" placeholder="Ví dụ: Nơi này có anh"><label class="label">Ca sĩ / tên kênh YouTube (không bắt buộc)</label><input class="field" id="artist" placeholder="Có thể để trống"><label class="label">Link video YouTube (khuyến nghị)</label><input class="field" id="url" placeholder="https://youtu.be/..."><div class="rowbtn"><button class="secondary" id="cancel">Hủy</button><button class="primary" id="save" style="margin:0">Lưu bài hát</button></div><button class="outline" id="ytSearch">Tìm trên YouTube ↗</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const KEY='karaoke-queue-v1';
@@ -56,11 +56,23 @@ function render(){
  });
 }
 function openModal(id=null){editId=id;const s=songs.find(x=>x.id===id);$('modalTitle').textContent=s?'Sửa bài hát':'Thêm bài hát';$('title').value=s?.title||'';$('artist').value=s?.artist||'';$('url').value=s?.url||'';$('modal').classList.add('show')}
-function importSharedYouTube(){
+async function importSharedYouTube(){
  const params=new URLSearchParams(location.search);const shared=params.get('add_youtube');if(!shared)return;
  let videoUrl=shared.trim();try{const u=new URL(videoUrl);if(!['youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com'].includes(u.hostname))throw 0;}catch(e){toast('Link chia sẻ không phải video YouTube');return}
  if(songs.some(x=>x.url===videoUrl)){toast('Bài này đã có trong danh sách');history.replaceState({},'',location.pathname);return}
- songs.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:'Video YouTube',artist:'',url:videoUrl});persist();toast('Đã thêm video YouTube vào danh sách');history.replaceState({},'',location.pathname);
+ toast('Đang lấy tên bài hát từ YouTube…');
+ let title='Video YouTube',artist='';
+ try{
+  const endpoint='https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(videoUrl);
+  const response=await fetch(endpoint);
+  if(!response.ok)throw new Error('Không lấy được thông tin video');
+  const metadata=await response.json();
+  title=metadata.title||title;
+  artist=metadata.author_name||'';
+ }catch(e){console.warn('YouTube metadata:',e);toast('Không lấy được tên video. Bạn có thể sửa thủ công.')}
+ songs.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,artist,url:videoUrl});persist();
+ if(title==='Video YouTube')toast('Đã thêm link; hãy sửa tên bài và ca sĩ');else toast('Đã thêm: '+title);
+ history.replaceState({},'',location.pathname);
 }
 function closeModal(){$('modal').classList.remove('show')}
 $('add').onclick=()=>openModal();$('cancel').onclick=closeModal;
