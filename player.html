@@ -60,6 +60,16 @@ window.setYouTubeMuted = function(value) {
     args: []
   }), "https://www.youtube.com");
 };
+window.setYouTubePlayback = function(shouldPlay) {
+  const frame = document.getElementById("player");
+  if (!frame.contentWindow) return;
+
+  frame.contentWindow.postMessage(JSON.stringify({
+    event: "command",
+    func: shouldPlay ? "playVideo" : "pauseVideo",
+    args: []
+  }), "https://www.youtube.com");
+};
 </script>
 </body>
 </html>
